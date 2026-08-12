@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hedera Contract Decompiler — Reverse-Engineer Any Smart Contract</title>
+    <meta name="description" content="Read any Hedera smart contract, verified or not. Paste a contract ID or raw bytecode to decompile EVM bytecode back into readable Solidity pseudocode — with native HTS precompile annotations." />
+    <meta name="keywords" content="Hedera, HBAR, smart contract, decompiler, EVM, bytecode, HTS, Solidity, reverse engineer" />
+    <meta property="og:title" content="Hedera Contract Decompiler" />
+    <meta property="og:description" content="Lift EVM bytecode from any Hedera contract back into readable Solidity. Verified or not." />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⬡</text></svg>" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <script src="https://cdn.jsdelivr.net/npm/sevm@0.6/dist/sevm.js"></script>
+  </head>
+  <body>
+    <div id="app">
+      <main class="main">
+        <!-- Hero -->
+        <section class="hero">
+          <h1 class="hero-title">Read Any Hedera Contract.<br/>Verified or Not.</h1>
+          <p class="hero-desc">
+            Paste a Hedera contract ID, EVM address, raw runtime bytecode, or transaction hash.
+            The decompiler lifts EVM bytecode back into readable Solidity.
+          </p>
+        </section>
+
+        <!-- Input -->
+        <div class="input-card">
+          <div class="input-row">
+            <div class="input-wrapper">
+              <input
+                type="text"
+                id="contract-input"
+                placeholder="0.0.1234567   ·   0x742d35Cc...   ·   Tx Hash"
+                autocomplete="off"
+                autocorrect="off"
+                spellcheck="false"
+              />
+            </div>
+            <div class="input-controls">
+              <select id="network-select" class="network-select" aria-label="Select network">
+                <option value="mainnet">Mainnet</option>
+                <option value="testnet">Testnet</option>
+                <option value="previewnet">Previewnet</option>
+              </select>
+              <button id="decompile-btn" type="button">
+                Decompile
+              </button>
+            </div>
+          </div>
+          <div class="input-hint">
+            Try an example:
+            <span class="hint-chip" title="WHBAR Contract">0.0.1456985</span>
+          </div>
+        </div>
+
+        <!-- Output area -->
+        <section id="output-area" aria-live="polite" aria-label="Decompilation results"></section>
+      </main>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
