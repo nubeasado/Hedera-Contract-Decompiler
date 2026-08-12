@@ -11,7 +11,6 @@ Built to assist security researchers, auditors, and developers, this decompiler 
 - **Transaction Decoding:** Provide a transaction hash to automatically decode the function call and its arguments using the decompiled ABI.
 - **Function Resolution:** Resolves raw 4-byte function selectors against `4byte.directory` to provide human-readable function names.
 - **Live Contract Storage:** Queries the Hedera Mirror Node to display the live state of the contract's storage slots, using advanced heuristics to label slots with their corresponding variable/getter names.
-- **ABI Reconstruction:** Generates and neatly formats a reconstructed ABI (Application Binary Interface) for the contract.
 
 ## Tech Stack
 
