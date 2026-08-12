@@ -1,6 +1,6 @@
 # Hedera Contract Decompiler
 
-**[🌍 Live Demo](https://contractdecompiler.netlify.app/)**
+**[Live Demo](https://contractdecompiler.netlify.app/)**
 
 A client-side web application designed to reverse-engineer and analyze smart contracts on the Hedera network. Whether a contract is verified or unverified, this tool lifts the raw EVM bytecode back into Solidity pseudocode.
 
