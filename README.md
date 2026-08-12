@@ -1,16 +1,22 @@
 # Hedera Contract Decompiler
 
-A powerful, entirely client-side web application designed to reverse-engineer and analyze smart contracts on the Hedera network. Whether a contract is verified or unverified, this tool lifts the raw EVM bytecode back into readable Solidity pseudocode.
+A client-side web application designed to reverse-engineer and analyze smart contracts on the Hedera network. Whether a contract is verified or unverified, this tool lifts the raw EVM bytecode back into Solidity pseudocode.
 
-Built to assist security researchers, auditors, and developers, this decompiler provides deep insights into on-chain logic, storage layout, and native Hedera integrations.
+## What you can search
 
-## Features
+- **Hedera Contract IDs** (e.g., `0.0.1456985`)
+- **EVM Addresses** (e.g., `0x742d35Cc...`)
+- **Transaction Hashes**
+- **Raw EVM Bytecode**
 
-- **Bytecode Decompilation:** Paste any Hedera contract ID (e.g., `0.0.123456`), EVM address, or raw bytecode to immediately decompile it into Solidity pseudocode.
-- **Hedera Native Annotations:** Automatically detects and annotates calls to Hedera's system contracts (like the Hedera Token Service precompiles) within the decompiled output.
-- **Transaction Decoding:** Provide a transaction hash to automatically decode the function call and its arguments using the decompiled ABI.
-- **Function Resolution:** Resolves raw 4-byte function selectors against `4byte.directory` to provide human-readable function names.
-- **Live Contract Storage:** Queries the Hedera Mirror Node to display the live state of the contract's storage slots, using advanced heuristics to label slots with their corresponding variable/getter names.
+## What is returned
+
+- **Solidity Pseudocode:** The raw EVM bytecode is decompiled back into a readable Solidity format.
+- **Discovered Functions:** A list of functions found in the bytecode, with their raw 4-byte selectors resolved to human-readable names (e.g., `collectFees()`).
+- **Hedera Native Annotations:** Automatically detects and annotates calls to Hedera's native system contracts, such as the Hedera Token Service (HTS).
+- **Live Contract Storage:** Displays the live state of the contract's storage slots by querying the Hedera Mirror Node, utilizing advanced heuristics to label the slots with their corresponding variable names.
+- **Verified ABI:** Neatly formats and displays the verified ABI if the contract has been published to Sourcify.
+- **Decoded Arguments:** If a transaction hash is searched, the function call and arguments are automatically decoded.
 
 ## Tech Stack
 
@@ -41,11 +47,6 @@ To run this project locally on your machine, you'll need [Node.js](https://nodej
 
 4. Open your browser and navigate to the local server address provided in the terminal (usually `http://localhost:5173`).
 
-## Why I Built This
-
-I built this project to demonstrate my ability to handle complex web3 data, interface with public APIs (like the Hedera Mirror Node), and process raw, low-level data structures (EVM bytecode) into a user-friendly, highly polished frontend interface.
-
-It showcases a deep understanding of EVM architecture, frontend development, and the unique quirks of the Hedera network (such as the HTS precompiles).
 
 ## Disclaimer
 
