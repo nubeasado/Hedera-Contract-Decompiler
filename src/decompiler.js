@@ -5,7 +5,7 @@
  */
 
 // Use global sevm from CDN script tag to avoid Vite CJS/ESM bundling issues
-const { Contract } = window.sevm;
+const { Contract } = globalThis.window?.sevm ?? globalThis.sevm ?? {};
 import { resolvePrecompile } from './hts-precompiles.js';
 
 /**
@@ -39,40 +39,88 @@ async function resolve4byteSelectors(selectors) {
   return results;
 }
 
+const ACCOUNT_MASK_SHIFT = '(0x1 << 0xa0) - 0x1';
+const ACCOUNT_MASK_HEX = '0xffffffffffffffffffffffffffffffffffffffff';
+const ACCOUNT_MASK_SHIFT_REPLACEMENT = '((0x1 << 0xa0) - 0x1) /* Hedera Account Mask */';
+const ACCOUNT_MASK_HEX_REPLACEMENT = '0xffffffffffffffffffffffffffffffffffffffff /* Hedera Account Mask */';
+
+const PRECOMPILE_LABELS = new Map([
+  ['0x167', 'Hedera Token Service (HTS)'],
+  ['0x168', 'Exchange Rate'],
+  ['0x169', 'PRNG'],
+  ['0x16a', 'Hedera Account Service (HAS)'],
+  ['0x16b', 'Hedera Schedule Service'],
+  ['0x16c', 'Hedera Smart Contract Service'],
+]);
+
+const STANDARD_SELECTOR_RE = /^(?:0x)?[0-9a-fA-F]{8}$/;
+
+const STATIC_HEDERA_PATTERN =
+  /\(0x1 << 0xa0\) - 0x1|0xffffffffffffffffffffffffffffffffffffffff|\b0x16[7-9a-c]\b/gi;
+
+const ANNOTATION_PATTERN =
+  /\(0x1 << 0xa0\) - 0x1|0xffffffffffffffffffffffffffffffffffffffff|\b0x16[7-9a-c]\b|\b(?:0x)?[0-9a-fA-F]{8}\b/gi;
+
+function escapeRegExp(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /**
  * Annotate decompiled Solidity pseudocode with Hedera context:
  * - Mark CALL instructions targeting HTS precompile addresses
  * - Add inline comments explaining what each precompile does
  */
-function annotateOutput(code, selectorMap) {
-  let annotated = code;
+export function annotateOutput(code, selectorMap) {
+  if (!code) return code;
 
-  // Annotate selector lookups with resolved names
-  for (const [selector, signature] of Object.entries(selectorMap)) {
-    // Replace standalone occurrences of the selector (without modifying address literals)
-    const selectorRegex = new RegExp(`\\b${selector}\\b`, 'gi');
-    annotated = annotated.replace(selectorRegex, `${selector} /* ${signature} */`);
+  const selectorLookup = new Map();
+  let extraPatterns = null;
+
+  if (selectorMap && typeof selectorMap === 'object') {
+    for (const [selector, signature] of Object.entries(selectorMap)) {
+      if (!selector) continue;
+      const lower = selector.toLowerCase();
+      selectorLookup.set(lower, `${selector} /* ${signature} */`);
+      if (!STANDARD_SELECTOR_RE.test(selector)) {
+        if (!extraPatterns) extraPatterns = [];
+        extraPatterns.push(`\\b${escapeRegExp(selector)}\\b`);
+      }
+    }
   }
 
-  const precompiles = [
-    { addr: '0x167',  name: 'Hedera Token Service (HTS)' },
-    { addr: '0x168',  name: 'Exchange Rate' },
-    { addr: '0x169',  name: 'PRNG' },
-    { addr: '0x16a',  name: 'Hedera Account Service (HAS)' },
-    { addr: '0x16b',  name: 'Hedera Schedule Service' },
-    { addr: '0x16c',  name: 'Hedera Smart Contract Service' },
-  ];
-
-  for (const { addr, name } of precompiles) {
-    const shortPattern = new RegExp(`\\b(${addr})\\b`, 'gi');
-    annotated = annotated.replace(shortPattern, `$1 /* HEDERA: ${name} */`);
+  let pattern;
+  if (extraPatterns) {
+    extraPatterns.sort((a, b) => b.length - a.length);
+    pattern = new RegExp(`${extraPatterns.join('|')}|${ANNOTATION_PATTERN.source}`, 'gi');
+  } else {
+    pattern = selectorLookup.size > 0 ? ANNOTATION_PATTERN : STATIC_HEDERA_PATTERN;
   }
 
-  // Annotate Hedera account mask
-  annotated = annotated.replace(/\(0x1 << 0xa0\) - 0x1/gi, `((0x1 << 0xa0) - 0x1) /* Hedera Account Mask */`);
-  annotated = annotated.replace(/0xffffffffffffffffffffffffffffffffffffffff/gi, `0xffffffffffffffffffffffffffffffffffffffff /* Hedera Account Mask */`);
+  return code.replace(pattern, (match) => {
+    const lower = match.toLowerCase();
 
-  return annotated;
+    if (selectorLookup.size > 0) {
+      const selectorReplacement = selectorLookup.get(lower);
+      if (selectorReplacement !== undefined) {
+        return selectorReplacement;
+      }
+    }
+
+    const precompileName = PRECOMPILE_LABELS.get(lower);
+    if (precompileName !== undefined) {
+      return `${match} /* HEDERA: ${precompileName} */`;
+    }
+
+    if (lower === ACCOUNT_MASK_SHIFT) {
+      return ACCOUNT_MASK_SHIFT_REPLACEMENT;
+    }
+
+    if (lower === ACCOUNT_MASK_HEX) {
+      return ACCOUNT_MASK_HEX_REPLACEMENT;
+    }
+
+    return match;
+  });
 }
 
 /**
