@@ -492,12 +492,13 @@ function showError(msg) {
 }
 
 function escapeHtml(str) {
-  if (!str) return '';
+  if (str == null) return '';
   return String(str)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function escapeAttr(str) {
@@ -573,38 +574,48 @@ $output.innerHTML = `
 function formatAbiHtml(abiObj) {
   if (!abiObj || !Array.isArray(abiObj)) return '<div style="padding:12px;color:var(--text-muted)">Invalid ABI</div>';
   
-  const fns = abiObj.filter(x => x.type === 'function' || x.type === 'constructor' || x.type === 'receive' || x.type === 'fallback');
-  const evts = abiObj.filter(x => x.type === 'event');
-  const errs = abiObj.filter(x => x.type === 'error');
+  const validItems = abiObj.filter(x => x && typeof x === 'object');
+  const fns = validItems.filter(x => x.type === 'function' || x.type === 'constructor' || x.type === 'receive' || x.type === 'fallback');
+  const evts = validItems.filter(x => x.type === 'event');
+  const errs = validItems.filter(x => x.type === 'error');
 
   let html = '<div class="abi-container" style="padding: 16px; font-family: var(--font-mono); font-size: 13px; line-height: 1.6;">';
   
   const renderParam = (p) => {
-    return `<span style="color:var(--accent-light)">${p.type}</span> ${p.name ? `<span style="color:var(--text-primary)">${p.name}</span>` : ''}`;
+    if (!p || typeof p !== 'object') return '';
+    const paramType = escapeHtml(p.type);
+    const paramName = escapeHtml(p.name);
+    return `<span style="color:var(--accent-light)">${paramType}</span>${paramName ? ` <span style="color:var(--text-primary)">${paramName}</span>` : ''}`;
   };
 
   const renderSection = (title, items, isEvent = false) => {
     if (items.length === 0) return '';
     let res = `<div style="margin-bottom: 24px;">
-      <h3 style="color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; font-family: 'Inter', sans-serif;">${title}</h3>
+      <h3 style="color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; font-family: 'Inter', sans-serif;">${escapeHtml(title)}</h3>
       <div style="display: flex; flex-direction: column; gap: 12px;">`;
     
     for (const item of items) {
       if (item.type === 'constructor' || item.type === 'receive' || item.type === 'fallback') {
-         res += `<div><strong style="color:var(--warning)">${item.type}</strong>${item.stateMutability && item.stateMutability !== 'nonpayable' ? ` <span style="color:var(--text-muted)">${item.stateMutability}</span>` : ''}</div>`;
+         const specialSm = item.stateMutability != null && item.stateMutability !== '' && item.stateMutability !== 'nonpayable'
+           ? ` <span style="color:var(--text-muted)">${escapeHtml(item.stateMutability)}</span>`
+           : '';
+         res += `<div><strong style="color:var(--warning)">${escapeHtml(item.type)}</strong>${specialSm}</div>`;
          continue;
       }
       
-      const args = (item.inputs || []).map(renderParam).join(', ');
-      const outs = (item.outputs || []).map(renderParam).join(', ');
+      const inputs = Array.isArray(item.inputs) ? item.inputs : [];
+      const outputs = Array.isArray(item.outputs) ? item.outputs : [];
+      const args = inputs.map(renderParam).filter(Boolean).join(', ');
+      const outs = outputs.map(renderParam).filter(Boolean).join(', ');
       const outStr = outs ? ` <span style="color:var(--text-muted)">returns</span> (${outs})` : '';
-      const sm = item.stateMutability ? ` <span style="color:var(--text-muted)">${item.stateMutability}</span>` : '';
+      const escapedSm = escapeHtml(item.stateMutability);
+      const sm = escapedSm ? ` <span style="color:var(--text-muted)">${escapedSm}</span>` : '';
       
       const keywordColor = isEvent ? 'var(--hedera-teal)' : 'var(--accent)';
       const keyword = isEvent ? 'event' : (item.type === 'error' ? 'error' : 'function');
       
       res += `<div>
-        <span style="color:${keywordColor}">${keyword}</span> <strong>${item.name}</strong>(${args})${sm}${outStr}
+        <span style="color:${keywordColor}">${keyword}</span> <strong>${escapeHtml(item.name)}</strong>(${args})${sm}${outStr}
       </div>`;
     }
     res += `</div></div>`;
