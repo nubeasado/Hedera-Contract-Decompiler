@@ -55,6 +55,7 @@ export async function fetchContract(input, network = 'mainnet') {
       inputType: 'bytecode',
       runtime_bytecode: hex,
       bytecode: hex,
+      effective_bytecode: hex,
       contract_id: null,
       evm_address: null,
       memo: null,

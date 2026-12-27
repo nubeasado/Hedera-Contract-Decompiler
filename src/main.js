@@ -86,7 +86,7 @@ async function run() {
 
     // Step 2: Decompile
     setLoadingStep('Decompiling EVM bytecode…');
-    const result = await decompile(contractInfo.effective_bytecode);
+    const result = await decompile(contractInfo.effective_bytecode, contractInfo.verified_abi);
 
     // Step 3: Decode transaction args if we have them
     let decodedTx = null;

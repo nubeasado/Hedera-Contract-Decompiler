@@ -5,53 +5,32 @@
  */
 
 // Use global sevm from CDN script tag to avoid Vite CJS/ESM bundling issues
-const { Contract } = window.sevm;
-import { resolvePrecompile } from './hts-precompiles.js';
-
-/**
- * Batch-resolve function selectors against 4byte.directory.
- * Maps selector hex → human-readable signature.
- */
-async function resolve4byteSelectors(selectors) {
-  const results = {};
-  if (!selectors || selectors.length === 0) return results;
-
-  // Process sequentially to avoid 4byte.directory rate limits (HTTP 429)
-  for (const sel of selectors) {
-    try {
-      const res = await fetch(
-        `https://www.4byte.directory/api/v1/signatures/?hex_signature=${sel}`,
-        { signal: AbortSignal.timeout(4000) }
-      );
-      if (!res.ok) continue;
-      const data = await res.json();
-      if (data.results && data.results.length > 0) {
-        // Pick the most likely match (lowest ID = oldest, most established)
-        const bestMatch = data.results.sort((a, b) => a.id - b.id)[0];
-        results[sel] = bestMatch.text_signature;
-      }
-      // Small delay to respect rate limits
-      await new Promise(r => setTimeout(r, 200));
-    } catch {
-      // best effort
-    }
+function getSevmContract() {
+  const sevm = globalThis.window?.sevm ?? globalThis.sevm;
+  if (!sevm?.Contract) {
+    throw new Error('sevm Contract is not available.');
   }
-  return results;
+  return sevm.Contract;
 }
+
+import { normalizeSelector, resolveSelectors } from './selector-resolver.js';
 
 /**
  * Annotate decompiled Solidity pseudocode with Hedera context:
+ * - Annotate 4-byte selector occurrences (bare or 0x-prefixed) once
  * - Mark CALL instructions targeting HTS precompile addresses
  * - Add inline comments explaining what each precompile does
  */
-function annotateOutput(code, selectorMap) {
+export function annotateOutput(code, selectorMap) {
   let annotated = code;
 
-  // Annotate selector lookups with resolved names
-  for (const [selector, signature] of Object.entries(selectorMap)) {
-    // Replace standalone occurrences of the selector (without modifying address literals)
-    const selectorRegex = new RegExp(`\\b${selector}\\b`, 'gi');
-    annotated = annotated.replace(selectorRegex, `${selector} /* ${signature} */`);
+  // Annotate selector lookups with resolved names (matching bare or 0x-prefixed once)
+  for (const [selector, signature] of Object.entries(selectorMap || {})) {
+    const bare = normalizeSelector(selector);
+    if (!bare || !signature) continue;
+    // Match standalone bare or 0x-prefixed selector not already followed by a comment
+    const selectorRegex = new RegExp(`\\b((?:0x)?${bare})\\b(?!\\s*\\/\\*)`, 'gi');
+    annotated = annotated.replace(selectorRegex, (_, matched) => `${matched} /* ${signature} */`);
   }
 
   const precompiles = [
@@ -143,9 +122,10 @@ function esc(str) {
 /**
  * Main decompilation entry point.
  * @param {string} bytecodeHex - 0x-prefixed hex string
+ * @param {Array<object> | null} [verifiedAbi=null] - Optional verified ABI from Sourcify
  * @returns {Promise<DecompileResult>}
  */
-export async function decompile(bytecodeHex) {
+export async function decompile(bytecodeHex, verifiedAbi = null) {
   if (!bytecodeHex || bytecodeHex === '0x') {
     throw new Error('Empty bytecode — nothing to decompile.');
   }
@@ -155,6 +135,7 @@ export async function decompile(bytecodeHex) {
 
   let contract;
   try {
+    const Contract = getSevmContract();
     contract = new Contract(hex);
   } catch (err) {
     throw new Error(`Failed to parse bytecode: ${err.message}`);
@@ -169,9 +150,10 @@ export async function decompile(bytecodeHex) {
   try {
     // Get selectors from functions map (since patchdb isn't loaded)
     if (contract.functions) {
-      for (const selector of Object.keys(contract.functions)) {
-        functions.push({ selector, name: null });
-        selectorsToResolve.push(selector);
+      for (const rawSelector of Object.keys(contract.functions)) {
+        const bare = normalizeSelector(rawSelector) ?? rawSelector.replace(/^0x/i, '').toLowerCase();
+        functions.push({ selector: bare, name: null });
+        selectorsToResolve.push(bare);
       }
     }
   } catch {
@@ -207,12 +189,14 @@ export async function decompile(bytecodeHex) {
     }
   }
 
-  // Find any other 4-byte selectors in the code
-  const extraSelectors = [...rawPseudocode.matchAll(/\b0x([0-9a-fA-F]{8})\b/g)].map(m => `0x${m[1]}`);
+  // Find any other 4-byte selectors in the code and normalize before deduplicating
+  const extraSelectors = [...rawPseudocode.matchAll(/\b0x([0-9a-fA-F]{8})\b/g)]
+    .map(m => normalizeSelector(m[1]))
+    .filter(Boolean);
   selectorsToResolve = [...new Set([...selectorsToResolve, ...extraSelectors])];
 
-  // Resolve against 4byte.directory
-  const selectorMap = await resolve4byteSelectors(selectorsToResolve);
+  // Resolve using verified ABI, cache, Sourcify 4byte batch lookup, and 4byte.directory fallback
+  const selectorMap = await resolveSelectors(selectorsToResolve, { verifiedAbi });
 
   // Backfill function names
   for (const fn of functions) {
